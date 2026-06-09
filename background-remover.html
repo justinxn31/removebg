@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>批次圖片去背</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7f2;
+        --panel: #ffffff;
+        --panel-soft: #f9fbf7;
+        --text: #1d2823;
+        --muted: #5d6d65;
+        --line: #cbd8ce;
+        --line-strong: #aebfb5;
+        --green: #19795f;
+        --green-dark: #126149;
+        --green-soft: #e1f2eb;
+        --indigo: #3d4f91;
+        --amber: #9a641e;
+        --amber-soft: #fff5df;
+        --red: #a43629;
+        --red-soft: #ffe9e5;
+        --shadow: 0 18px 45px rgba(31, 40, 35, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+      }
+
+      .app {
+        width: min(1280px, calc(100% - 32px));
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 16px 0;
+      }
+
+      .topbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 18px;
+        align-items: end;
+        padding: 0 0 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        color: #4f786d;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(34px, 5vw, 54px);
+        line-height: 1.04;
+        font-weight: 750;
+        letter-spacing: 0;
+      }
+
+      .lead {
+        max-width: 720px;
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.75;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(90px, 1fr));
+        gap: 8px;
+        min-width: 320px;
+      }
+
+      .stat {
+        border: 1px solid #bfd0c6;
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 10px 12px;
+        text-align: center;
+      }
+
+      .stat dt {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .stat dd {
+        margin: 3px 0 0;
+        font-size: 24px;
+        font-weight: 750;
+      }
+
+      .stat dd.small {
+        font-size: 18px;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 360px minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px 0;
+      }
+
+      .side,
+      .queue-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .dropzone {
+        display: flex;
+        min-height: 260px;
+        cursor: pointer;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed var(--line-strong);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 28px;
+        text-align: center;
+        transition:
+          border-color 160ms ease,
+          box-shadow 160ms ease,
+          transform 160ms ease;
+      }
+
+      .dropzone:hover,
+      .dropzone.is-dragging {
+        border-color: var(--green);
+        box-shadow: 0 0 0 4px rgba(25, 121, 95, 0.14);
+      }
+
+      .dropzone.is-dragging {
+        transform: translateY(-1px);
+      }
+
+      .hidden-file {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      .drop-icon {
+        display: inline-flex;
+        width: 56px;
+        height: 56px;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        border-radius: 8px;
+        background: var(--green-soft);
+        color: var(--green);
+      }
+
+      .drop-title {
+        font-size: 20px;
+        font-weight: 750;
+      }
+
+      .drop-text {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.65;
+      }
+
+      .fake-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 20px;
+        border-radius: 6px;
+        background: var(--text);
+        color: #fff;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 16px;
+        box-shadow: var(--shadow);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 750;
+      }
+
+      .segmented {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .segment {
+        min-height: 64px;
+        border: 1px solid #d5ded8;
+        border-radius: 6px;
+        background: #fff;
+        color: var(--muted);
+        padding: 9px 10px;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          border-color 160ms ease,
+          background 160ms ease,
+          color 160ms ease;
+      }
+
+      .segment strong,
+      .segment span {
+        display: block;
+      }
+
+      .segment strong {
+        color: inherit;
+        font-size: 14px;
+      }
+
+      .segment span {
+        margin-top: 2px;
+        font-size: 12px;
+      }
+
+      .segment.is-active {
+        border-color: var(--green);
+        background: var(--green-soft);
+        color: #164f42;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-top: 12px;
+        border: 1px solid #d5ded8;
+        border-radius: 6px;
+        padding: 12px;
+        font-size: 14px;
+      }
+
+      .toggle-row strong,
+      .toggle-row span {
+        display: block;
+      }
+
+      .toggle-row span {
+        margin-top: 2px;
+        color: var(--muted);
+      }
+
+      .toggle-row input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--green);
+      }
+
+      .button-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .btn {
+        display: inline-flex;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 6px;
+        padding: 10px 12px;
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 750;
+        cursor: pointer;
+        transition:
+          background 160ms ease,
+          border-color 160ms ease,
+          opacity 160ms ease,
+          transform 160ms ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+      }
+
+      .btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.48;
+      }
+
+      .btn-primary {
+        background: var(--green);
+        color: #fff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--green-dark);
+      }
+
+      .btn-warning {
+        border: 1px solid #d09642;
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      .btn-outline {
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+
+      .btn-danger {
+        width: 100%;
+        margin-top: 8px;
+        border: 1px solid #d8948b;
+        background: #fff;
+        color: var(--red);
+      }
+
+      .notice {
+        margin-top: 14px;
+        border-radius: 6px;
+        background: #eef5f0;
+        color: var(--muted);
+        padding: 12px;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      .queue-panel {
+        min-height: 560px;
+      }
+
+      .queue-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid #e0e7e1;
+        padding-bottom: 14px;
+      }
+
+      .queue-top h2 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 750;
+      }
+
+      .queue-top p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .progress-box {
+        width: min(340px, 100%);
+      }
+
+      .progress-label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .progress-track {
+        overflow: hidden;
+        height: 8px;
+        border-radius: 999px;
+        background: #e1e9e4;
+      }
+
+      .progress-fill {
+        width: 0%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--green);
+        transition: width 160ms ease;
+      }
+
+      .jobs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .job {
+        border: 1px solid #d7e0da;
+        border-radius: 8px;
+        background: var(--panel-soft);
+        padding: 12px;
+      }
+
+      .job-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .job-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin: 0;
+        font-size: 14px;
+        font-weight: 750;
+      }
+
+      .job-meta {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .pill {
+        flex: 0 0 auto;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 12px;
+        font-weight: 750;
+      }
+
+      .pill.queued {
+        background: #edf1ee;
+        color: var(--muted);
+      }
+
+      .pill.processing {
+        background: #eef2ff;
+        color: var(--indigo);
+      }
+
+      .pill.done {
+        background: #dff3e8;
+        color: var(--green);
+      }
+
+      .pill.error {
+        background: var(--red-soft);
+        color: var(--red);
+      }
+
+      .preview-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .preview {
+        display: flex;
+        aspect-ratio: 4 / 3;
+        min-height: 120px;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 1px solid #d7e0da;
+        border-radius: 6px;
+        background: #edf1ee;
+      }
+
+      .checkerboard {
+        background-image:
+          linear-gradient(45deg, #d7ded8 25%, transparent 25%),
+          linear-gradient(-45deg, #d7ded8 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #d7ded8 75%),
+          linear-gradient(-45deg, transparent 75%, #d7ded8 75%);
+        background-position:
+          0 0,
+          0 8px,
+          8px -8px,
+          -8px 0;
+        background-size: 16px 16px;
+        background-color: #fff;
+      }
+
+      .preview img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        padding: 8px;
+        text-align: center;
+        font-size: 12px;
+      }
+
+      .job-progress {
+        margin-top: 10px;
+      }
+
+      .job-progress .progress-fill.error {
+        background: #cf6b5c;
+      }
+
+      .job-note {
+        display: flex;
+        min-height: 34px;
+        align-items: center;
+        gap: 6px;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .job-note.error {
+        color: var(--red);
+      }
+
+      .job-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .icon-btn:hover:not(:disabled) {
+        border-color: var(--green);
+      }
+
+      .icon-btn.danger {
+        border-color: #e2b5ae;
+        color: var(--red);
+      }
+
+      .icon-btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+
+      .empty {
+        display: flex;
+        min-height: 420px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        background: var(--panel-soft);
+        padding: 32px;
+        text-align: center;
+      }
+
+      .empty-icon {
+        display: flex;
+        width: 96px;
+        height: 96px;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 18px;
+        border: 1px solid #d7e0da;
+        border-radius: 8px;
+        color: var(--green);
+      }
+
+      .empty h2 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 750;
+      }
+
+      .empty p {
+        max-width: 480px;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      .spinner {
+        animation: spin 1s linear infinite;
+      }
+
+      svg {
+        display: block;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (max-width: 1100px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .side {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          align-items: start;
+        }
+
+        .dropzone {
+          min-height: 100%;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .topbar {
+          grid-template-columns: 1fr;
+        }
+
+        .stats {
+          min-width: 0;
+        }
+
+        .side {
+          grid-template-columns: 1fr;
+        }
+
+        .jobs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 640px) {
+        .app {
+          width: min(100% - 20px, 1280px);
+          padding: 10px 0;
+        }
+
+        .topbar,
+        .workspace {
+          gap: 12px;
+        }
+
+        .stats,
+        .jobs {
+          grid-template-columns: 1fr;
+        }
+
+        .queue-top {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .button-grid,
+        .segmented {
+          grid-template-columns: 1fr;
+        }
+
+        .dropzone {
+          min-height: 230px;
+          padding: 24px 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+      <symbol id="icon-upload" viewBox="0 0 24 24">
+        <path d="M12 13v8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+        <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+        <path d="m8 17 4-4 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-folder" viewBox="0 0 24 24">
+        <path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6A2 2 0 0 1 18.5 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <path d="M14 17H5M19 7h-9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+        <circle cx="17" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="2"></circle>
+      </symbol>
+      <symbol id="icon-sparkles" viewBox="0 0 24 24">
+        <path d="M11 2.8a1 1 0 0 1 2 0L14 8.4a2 2 0 0 0 1.6 1.6l5.6 1a1 1 0 0 1 0 2l-5.6 1a2 2 0 0 0-1.6 1.6L13 21.2a1 1 0 0 1-2 0l-1-5.6A2 2 0 0 0 8.4 14l-5.6-1a1 1 0 0 1 0-2l5.6-1A2 2 0 0 0 10 8.4zM20 2v4M22 4h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <path d="m15 9-6 6M9 9l6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-archive" viewBox="0 0 24 24">
+        <rect width="20" height="5" x="2" y="3" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect>
+        <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-reset" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8M3 3v5h5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-image" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect>
+        <circle cx="9" cy="9" r="2" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-loader" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-6.2-8.6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <path d="M12 8v4M12 16h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+      </symbol>
+    </svg>
+
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">本機批次處理</p>
+          <h1>批次圖片去背</h1>
+          <p class="lead">
+            免登入即可使用。一次匯入多張圖片，在瀏覽器中輸出透明 PNG；完成後可單張下載，也可全部打包成 ZIP。
+          </p>
+        </div>
+
+        <dl class="stats">
+          <div class="stat">
+            <dt>佇列</dt>
+            <dd id="statTotal">0</dd>
+          </div>
+          <div class="stat">
+            <dt>完成</dt>
+            <dd id="statDone" style="color: var(--green)">0</dd>
+          </div>
+          <div class="stat">
+            <dt>大小</dt>
+            <dd id="statBytes" class="small">0 B</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="workspace">
+        <aside class="side">
+          <label class="dropzone" id="dropzone">
+            <input class="hidden-file" id="fileInput" type="file" accept="image/*" multiple />
+            <span class="drop-icon"><svg width="30" height="30"><use href="#icon-upload"></use></svg></span>
+            <span class="drop-title">拖放圖片或選取檔案</span>
+            <span class="drop-text">支援多選；JPG、PNG、WebP 等瀏覽器可讀格式都能加入佇列。</span>
+            <span class="fake-button"><svg width="17" height="17"><use href="#icon-folder"></use></svg>選取多張圖片</span>
+          </label>
+
+          <section class="panel">
+            <div class="panel-header">
+              <svg width="18" height="18" style="color: var(--green)"><use href="#icon-settings"></use></svg>
+              <h2>處理設定</h2>
+            </div>
+            <div class="segmented" id="modelPicker">
+              <button class="segment" data-model="isnet_quint8" type="button">
+                <strong>快速</strong>
+                <span>小檔優先</span>
+              </button>
+              <button class="segment is-active" data-model="isnet_fp16" type="button">
+                <strong>平衡</strong>
+                <span>建議</span>
+              </button>
+              <button class="segment" data-model="isnet" type="button">
+                <strong>精細</strong>
+                <span>較慢</span>
+              </button>
+            </div>
+            <label class="toggle-row">
+              <span>
+                <strong>GPU 加速</strong>
+                <span id="gpuText">正在偵測 WebGPU</span>
+              </span>
+              <input id="gpuToggle" type="checkbox" disabled />
+            </label>
+          </section>
+
+          <section class="panel">
+            <div class="button-grid">
+              <button class="btn btn-primary" id="startButton" type="button" disabled>
+                <svg width="17" height="17"><use href="#icon-sparkles"></use></svg>開始去背
+              </button>
+              <button class="btn btn-warning" id="stopButton" type="button" disabled>
+                <svg width="17" height="17"><use href="#icon-x"></use></svg>停止佇列
+              </button>
+              <button class="btn btn-outline" id="zipButton" type="button" disabled>
+                <svg width="17" height="17"><use href="#icon-archive"></use></svg>下載 ZIP
+              </button>
+              <button class="btn btn-outline" id="resetButton" type="button" disabled>
+                <svg width="17" height="17"><use href="#icon-reset"></use></svg>全部重跑
+              </button>
+            </div>
+            <button class="btn btn-danger" id="clearButton" type="button" disabled>
+              <svg width="17" height="17"><use href="#icon-trash"></use></svg>清空佇列
+            </button>
+            <div class="notice" id="notice">圖片只會在這台裝置的瀏覽器中處理。</div>
+          </section>
+        </aside>
+
+        <section class="panel queue-panel">
+          <div class="queue-top">
+            <div>
+              <h2>圖片佇列</h2>
+              <p id="queueSummary">0 張等待，0 張需要重試</p>
+            </div>
+            <div class="progress-box">
+              <div class="progress-label">
+                <span>整體進度</span>
+                <span id="overallPercent">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="overallFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="jobList"></div>
+        </section>
+      </section>
+    </main>
+
+    <template id="emptyTemplate">
+      <div class="empty">
+        <div class="empty-icon checkerboard">
+          <svg width="36" height="36"><use href="#icon-image"></use></svg>
+        </div>
+        <h2>加入圖片開始去背</h2>
+        <p>拖放圖片或用左側按鈕選取檔案。所有預覽、處理與下載都在目前瀏覽器中完成。</p>
+      </div>
+    </template>
+
+    <template id="jobTemplate">
+      <article class="job">
+        <div class="job-head">
+          <div style="min-width:0">
+            <h3 class="job-name"></h3>
+            <p class="job-meta"></p>
+          </div>
+          <span class="pill queued">等待</span>
+        </div>
+        <div class="preview-grid">
+          <div class="preview source-preview"></div>
+          <div class="preview checkerboard output-preview"></div>
+        </div>
+        <div class="progress-track job-progress">
+          <div class="progress-fill job-fill"></div>
+        </div>
+        <p class="job-note"></p>
+        <div class="job-actions">
+          <button class="icon-btn download-one" type="button" title="下載" disabled>
+            <svg width="18" height="18"><use href="#icon-download"></use></svg>
+          </button>
+          <button class="icon-btn retry-one" type="button" title="重跑">
+            <svg width="18" height="18"><use href="#icon-reset"></use></svg>
+          </button>
+          <button class="icon-btn danger remove-one" type="button" title="移除">
+            <svg width="18" height="18"><use href="#icon-trash"></use></svg>
+          </button>
+        </div>
+      </article>
+    </template>
+
+    <script type="module">
+      const state = {
+        jobs: [],
+        model: "isnet_fp16",
+        useGpu: false,
+        supportsWebGpu: false,
+        isProcessing: false,
+        isZipping: false,
+        stopRequested: false,
+        removeBackgroundPromise: null,
+        zipPromise: null,
+      };
+
+      const statusCopy = {
+        queued: "等待",
+        processing: "處理中",
+        done: "完成",
+        error: "失敗",
+      };
+
+      const els = {
+        clearButton: document.getElementById("clearButton"),
+        dropzone: document.getElementById("dropzone"),
+        fileInput: document.getElementById("fileInput"),
+        gpuText: document.getElementById("gpuText"),
+        gpuToggle: document.getElementById("gpuToggle"),
+        jobList: document.getElementById("jobList"),
+        modelPicker: document.getElementById("modelPicker"),
+        notice: document.getElementById("notice"),
+        overallFill: document.getElementById("overallFill"),
+        overallPercent: document.getElementById("overallPercent"),
+        queueSummary: document.getElementById("queueSummary"),
+        resetButton: document.getElementById("resetButton"),
+        startButton: document.getElementById("startButton"),
+        statBytes: document.getElementById("statBytes"),
+        statDone: document.getElementById("statDone"),
+        statTotal: document.getElementById("statTotal"),
+        stopButton: document.getElementById("stopButton"),
+        zipButton: document.getElementById("zipButton"),
+      };
+
+      function icon(name, size = 24, extraClass = "") {
+        const classes = extraClass ? ` class="${extraClass}"` : "";
+        return `<svg width="${size}" height="${size}"${classes}><use href="#icon-${name}"></use></svg>`;
+      }
+
+      function createId() {
+        return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      }
+
+      function outputFileName(name) {
+        const base = name.replace(/\.[^.]+$/, "") || "image";
+        return `${base}-nobg.png`;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        const value = bytes / 1024 ** index;
+        return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
+      }
+
+      function messageFromError(error) {
+        return error instanceof Error ? error.message : "未知錯誤";
+      }
+
+      function setNotice(message) {
+        els.notice.textContent = message;
+      }
+
+      function loadDimensions(job) {
+        const image = new Image();
+        image.onload = () => {
+          job.width = image.naturalWidth;
+          job.height = image.naturalHeight;
+          render();
+        };
+        image.onerror = () => undefined;
+        image.src = job.sourceUrl;
+      }
+
+      function downloadBlob(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      async function loadRemoveBackground() {
+        if (!state.removeBackgroundPromise) {
+          state.removeBackgroundPromise = import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
+        }
+        const module = await state.removeBackgroundPromise;
+        return module.default || module.removeBackground;
+      }
+
+      async function loadJSZip() {
+        if (!state.zipPromise) {
+          state.zipPromise = import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
+        }
+        const module = await state.zipPromise;
+        return module.default;
+      }
+
+      function addFiles(fileList) {
+        const incoming = Array.from(fileList);
+        const imageFiles = incoming.filter((file) => file.type.startsWith("image/"));
+        const skipped = incoming.length - imageFiles.length;
+
+        if (!imageFiles.length) {
+          setNotice("沒有找到可處理的圖片檔。");
+          return;
+        }
+
+        const jobs = imageFiles.map((file) => ({
+          id: createId(),
+          file,
+          sourceUrl: URL.createObjectURL(file),
+          outputUrl: null,
+          outputBlob: null,
+          status: "queued",
+          progress: 0,
+          error: "",
+          width: null,
+          height: null,
+        }));
+
+        state.jobs.push(...jobs);
+        setNotice(skipped ? `已加入 ${imageFiles.length} 張圖片，略過 ${skipped} 個非圖片檔。` : `已加入 ${imageFiles.length} 張圖片。`);
+        jobs.forEach(loadDimensions);
+        render();
+      }
+
+      function revokeJob(job) {
+        URL.revokeObjectURL(job.sourceUrl);
+        if (job.outputUrl) URL.revokeObjectURL(job.outputUrl);
+      }
+
+      function totals() {
+        const total = state.jobs.length;
+        const done = state.jobs.filter((job) => job.status === "done").length;
+        const failed = state.jobs.filter((job) => job.status === "error").length;
+        const processing = state.jobs.filter((job) => job.status === "processing").length;
+        const queued = state.jobs.filter((job) => job.status === "queued").length;
+        const bytes = state.jobs.reduce((sum, job) => sum + job.file.size, 0);
+        const averageProgress = total
+          ? Math.round(state.jobs.reduce((sum, job) => sum + job.progress, 0) / total)
+          : 0;
+        return { total, done, failed, processing, queued, bytes, averageProgress };
+      }
+
+      function render() {
+        const data = totals();
+        els.statTotal.textContent = data.total;
+        els.statDone.textContent = data.done;
+        els.statBytes.textContent = formatBytes(data.bytes);
+        els.queueSummary.textContent = data.processing
+          ? `正在處理 ${data.processing} 張`
+          : `${data.queued} 張等待，${data.failed} 張需要重試`;
+        els.overallPercent.textContent = `${data.averageProgress}%`;
+        els.overallFill.style.width = `${data.averageProgress}%`;
+
+        els.startButton.disabled = !state.jobs.length || state.isProcessing;
+        els.stopButton.disabled = !state.isProcessing;
+        els.zipButton.disabled = !data.done || state.isZipping;
+        els.resetButton.disabled = !state.jobs.length || state.isProcessing;
+        els.clearButton.disabled = !state.jobs.length;
+        els.gpuToggle.checked = state.supportsWebGpu && state.useGpu;
+        els.gpuToggle.disabled = !state.supportsWebGpu || state.isProcessing;
+        els.gpuText.textContent = state.supportsWebGpu ? "可用時使用 WebGPU" : "此瀏覽器未偵測到 WebGPU";
+
+        for (const button of els.modelPicker.querySelectorAll(".segment")) {
+          button.classList.toggle("is-active", button.dataset.model === state.model);
+        }
+
+        if (!state.jobs.length) {
+          const template = document.getElementById("emptyTemplate");
+          els.jobList.className = "";
+          els.jobList.replaceChildren(template.content.cloneNode(true));
+          return;
+        }
+
+        els.jobList.className = "jobs";
+        const template = document.getElementById("jobTemplate");
+        const nodes = state.jobs.map((job) => {
+          const node = template.content.cloneNode(true);
+          const article = node.querySelector(".job");
+          const name = node.querySelector(".job-name");
+          const meta = node.querySelector(".job-meta");
+          const pill = node.querySelector(".pill");
+          const sourcePreview = node.querySelector(".source-preview");
+          const outputPreview = node.querySelector(".output-preview");
+          const fill = node.querySelector(".job-fill");
+          const note = node.querySelector(".job-note");
+          const download = node.querySelector(".download-one");
+          const retry = node.querySelector(".retry-one");
+          const remove = node.querySelector(".remove-one");
+
+          article.dataset.jobId = job.id;
+          name.textContent = job.file.name;
+          meta.textContent = `${formatBytes(job.file.size)}${job.width && job.height ? ` · ${job.width} x ${job.height}` : ""}`;
+          pill.className = `pill ${job.status}`;
+          pill.textContent = statusCopy[job.status];
+          sourcePreview.innerHTML = "";
+          const sourceImage = document.createElement("img");
+          sourceImage.src = job.sourceUrl;
+          sourceImage.alt = `原圖 ${job.file.name}`;
+          sourcePreview.append(sourceImage);
+
+          outputPreview.innerHTML = "";
+          if (job.outputUrl) {
+            const outputImage = document.createElement("img");
+            outputImage.src = job.outputUrl;
+            outputImage.alt = `去背結果 ${job.file.name}`;
+            outputPreview.append(outputImage);
+          } else {
+            const placeholder = document.createElement("div");
+            placeholder.className = "placeholder";
+            if (job.status === "processing") {
+              placeholder.innerHTML = `${icon("loader", 24, "spinner")}<span>生成中</span>`;
+            } else if (job.status === "error") {
+              placeholder.innerHTML = `${icon("alert", 24)}<span>處理失敗</span>`;
+            } else {
+              placeholder.innerHTML = `${icon("image", 24)}<span>透明 PNG</span>`;
+            }
+            outputPreview.append(placeholder);
+          }
+
+          fill.style.width = `${job.progress}%`;
+          fill.classList.toggle("error", job.status === "error");
+          note.className = job.error ? "job-note error" : "job-note";
+          note.innerHTML = job.error
+            ? `${icon("alert", 14)}<span>${escapeHtml(job.error)}</span>`
+            : job.status === "done"
+              ? `${icon("check", 14)}<span>${escapeHtml(outputFileName(job.file.name))}</span>`
+              : `<span style="display:inline-block;width:12px;height:12px;border-radius:999px;background:#cfd8d1"></span><span>等待輸出透明 PNG</span>`;
+
+          download.disabled = !job.outputBlob;
+          retry.disabled = state.isProcessing;
+          download.addEventListener("click", () => downloadBlob(job.outputBlob, outputFileName(job.file.name)));
+          retry.addEventListener("click", () => retryJob(job.id));
+          remove.addEventListener("click", () => removeJob(job.id));
+          return node;
+        });
+
+        els.jobList.replaceChildren(...nodes);
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      function retryJob(id) {
+        const job = state.jobs.find((item) => item.id === id);
+        if (!job) return;
+        if (job.outputUrl) URL.revokeObjectURL(job.outputUrl);
+        job.outputUrl = null;
+        job.outputBlob = null;
+        job.status = "queued";
+        job.progress = 0;
+        job.error = "";
+        render();
+      }
+
+      function removeJob(id) {
+        const index = state.jobs.findIndex((job) => job.id === id);
+        if (index === -1) return;
+        revokeJob(state.jobs[index]);
+        state.jobs.splice(index, 1);
+        render();
+      }
+
+      async function processQueue() {
+        if (state.isProcessing) return;
+        const pendingJobs = state.jobs.filter((job) => job.status === "queued" || job.status === "error");
+        if (!pendingJobs.length) {
+          setNotice("目前沒有等待處理的圖片。");
+          return;
+        }
+
+        state.isProcessing = true;
+        state.stopRequested = false;
+        setNotice("第一次去背會先下載模型，後續圖片會快很多。");
+        render();
+
+        let completed = 0;
+        try {
+          const removeBackground = await loadRemoveBackground();
+
+          for (const job of pendingJobs) {
+            if (state.stopRequested) break;
+            if (!state.jobs.some((item) => item.id === job.id)) continue;
+            if (job.outputUrl) URL.revokeObjectURL(job.outputUrl);
+
+            Object.assign(job, {
+              outputUrl: null,
+              outputBlob: null,
+              status: "processing",
+              progress: 8,
+              error: "",
+            });
+            render();
+
+            try {
+              const shouldUseGpu = state.supportsWebGpu && state.useGpu;
+              const blob = await removeBackground(job.file, {
+                device: shouldUseGpu ? "gpu" : "cpu",
+                model: state.model,
+                output: {
+                  format: "image/png",
+                  quality: 0.92,
+                },
+                progress: (_key, current, total) => {
+                  const downloaded = total > 0 ? Math.round((current / total) * 62) : 0;
+                  job.progress = Math.min(84, 12 + downloaded);
+                  render();
+                },
+              });
+
+              if (!state.jobs.some((item) => item.id === job.id)) continue;
+              job.outputBlob = blob;
+              job.outputUrl = URL.createObjectURL(blob);
+              job.status = "done";
+              job.progress = 100;
+              completed += 1;
+            } catch (error) {
+              job.status = "error";
+              job.progress = 0;
+              job.error = messageFromError(error);
+            }
+            render();
+          }
+
+          setNotice(state.stopRequested ? `已停止佇列，本次完成 ${completed} 張。` : `批次去背完成，本次輸出 ${completed} 張透明 PNG。`);
+        } catch (error) {
+          setNotice(`去背模組載入失敗：${messageFromError(error)}`);
+        } finally {
+          state.isProcessing = false;
+          state.stopRequested = false;
+          render();
+        }
+      }
+
+      async function downloadZip() {
+        const completedJobs = state.jobs.filter((job) => job.status === "done" && job.outputBlob);
+        if (!completedJobs.length) {
+          setNotice("還沒有可打包下載的完成圖片。");
+          return;
+        }
+
+        state.isZipping = true;
+        setNotice("正在打包 ZIP。");
+        render();
+
+        try {
+          const JSZip = await loadJSZip();
+          const zip = new JSZip();
+          const usedNames = new Map();
+
+          for (const job of completedJobs) {
+            const preferredName = outputFileName(job.file.name);
+            const count = usedNames.get(preferredName) || 0;
+            usedNames.set(preferredName, count + 1);
+            const fileName = count === 0 ? preferredName : preferredName.replace(/\.png$/, `-${count + 1}.png`);
+            zip.file(fileName, job.outputBlob);
+          }
+
+          const blob = await zip.generateAsync({ type: "blob" });
+          downloadBlob(blob, `background-removed-${new Date().toISOString().slice(0, 10)}.zip`);
+          setNotice(`已打包 ${completedJobs.length} 張圖片。`);
+        } catch (error) {
+          setNotice(`ZIP 打包失敗：${messageFromError(error)}`);
+        } finally {
+          state.isZipping = false;
+          render();
+        }
+      }
+
+      function resetQueue() {
+        for (const job of state.jobs) {
+          if (job.outputUrl) URL.revokeObjectURL(job.outputUrl);
+          job.outputUrl = null;
+          job.outputBlob = null;
+          job.status = "queued";
+          job.progress = 0;
+          job.error = "";
+        }
+        setNotice("所有圖片已放回等待佇列。");
+        render();
+      }
+
+      function clearAll() {
+        state.stopRequested = true;
+        state.jobs.forEach(revokeJob);
+        state.jobs = [];
+        setNotice("佇列已清空。");
+        render();
+      }
+
+      els.fileInput.addEventListener("change", (event) => {
+        if (!event.currentTarget.files?.length) return;
+        addFiles(event.currentTarget.files);
+        event.currentTarget.value = "";
+      });
+
+      els.dropzone.addEventListener("dragenter", () => els.dropzone.classList.add("is-dragging"));
+      els.dropzone.addEventListener("dragleave", () => els.dropzone.classList.remove("is-dragging"));
+      els.dropzone.addEventListener("dragover", (event) => event.preventDefault());
+      els.dropzone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        els.dropzone.classList.remove("is-dragging");
+        addFiles(event.dataTransfer.files);
+      });
+
+      els.modelPicker.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-model]");
+        if (!button || state.isProcessing) return;
+        state.model = button.dataset.model;
+        render();
+      });
+
+      els.gpuToggle.addEventListener("change", (event) => {
+        state.useGpu = event.target.checked;
+        render();
+      });
+
+      els.startButton.addEventListener("click", processQueue);
+      els.stopButton.addEventListener("click", () => {
+        state.stopRequested = true;
+        setNotice("會在目前這張完成後停止。");
+      });
+      els.zipButton.addEventListener("click", downloadZip);
+      els.resetButton.addEventListener("click", resetQueue);
+      els.clearButton.addEventListener("click", clearAll);
+
+      window.addEventListener("beforeunload", () => state.jobs.forEach(revokeJob));
+
+      state.supportsWebGpu = "gpu" in navigator;
+      render();
+    </script>
+  </body>
+</html>
