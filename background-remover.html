@@ -397,7 +397,9 @@
       }
 
       .progress-box {
+        flex: 0 1 340px;
         width: min(340px, 100%);
+        min-width: 220px;
       }
 
       .progress-label {
@@ -425,11 +427,14 @@
 
       .jobs {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
         gap: 12px;
+        align-items: start;
       }
 
       .job {
+        min-width: 0;
+        overflow: hidden;
         border: 1px solid #d7e0da;
         border-radius: 8px;
         background: var(--panel-soft);
@@ -491,12 +496,15 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
+        min-width: 0;
       }
 
       .preview {
         display: flex;
+        width: 100%;
         aspect-ratio: 4 / 3;
-        min-height: 120px;
+        min-height: 0;
+        min-width: 0;
         align-items: center;
         justify-content: center;
         overflow: hidden;
@@ -521,6 +529,7 @@
       }
 
       .preview img {
+        display: block;
         width: 100%;
         height: 100%;
         object-fit: contain;
@@ -985,6 +994,17 @@
         els.notice.textContent = message;
       }
 
+      function clampPercent(value) {
+        const number = Number.isFinite(value) ? value : 0;
+        return Math.max(0, Math.min(100, Math.round(number)));
+      }
+
+      function progressForJob(job) {
+        if (job.status === "done") return 100;
+        if (job.status === "queued" || job.status === "error") return 0;
+        return clampPercent(job.progress);
+      }
+
       function loadDimensions(job) {
         const image = new Image();
         image.onload = () => {
@@ -1065,7 +1085,7 @@
         const queued = state.jobs.filter((job) => job.status === "queued").length;
         const bytes = state.jobs.reduce((sum, job) => sum + job.file.size, 0);
         const averageProgress = total
-          ? Math.round(state.jobs.reduce((sum, job) => sum + job.progress, 0) / total)
+          ? Math.round(state.jobs.reduce((sum, job) => sum + progressForJob(job), 0) / total)
           : 0;
         return { total, done, failed, processing, queued, bytes, averageProgress };
       }
@@ -1076,8 +1096,14 @@
         els.statDone.textContent = data.done;
         els.statBytes.textContent = formatBytes(data.bytes);
         els.queueSummary.textContent = data.processing
-          ? `正在處理 ${data.processing} 張`
-          : `${data.queued} 張等待，${data.failed} 張需要重試`;
+          ? `正在處理 ${data.processing} 張，已完成 ${data.done} 張`
+          : data.queued
+            ? `${data.queued} 張等待，${data.failed} 張需要重試`
+            : data.failed
+              ? `已完成 ${data.done} 張，${data.failed} 張需要重試`
+              : data.total
+                ? `${data.done} 張全部完成`
+                : "0 張等待，0 張需要重試";
         els.overallPercent.textContent = `${data.averageProgress}%`;
         els.overallFill.style.width = `${data.averageProgress}%`;
 
@@ -1147,7 +1173,7 @@
             outputPreview.append(placeholder);
           }
 
-          fill.style.width = `${job.progress}%`;
+          fill.style.width = `${progressForJob(job)}%`;
           fill.classList.toggle("error", job.status === "error");
           note.className = job.error ? "job-note error" : "job-note";
           note.innerHTML = job.error
@@ -1237,8 +1263,9 @@
                   quality: 0.92,
                 },
                 progress: (_key, current, total) => {
+                  if (job.status !== "processing") return;
                   const downloaded = total > 0 ? Math.round((current / total) * 62) : 0;
-                  job.progress = Math.min(84, 12 + downloaded);
+                  job.progress = clampPercent(Math.min(84, 12 + downloaded));
                   render();
                 },
               });

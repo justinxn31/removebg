@@ -35,6 +35,7 @@ pnpm-debug.log*
 .turbo/
 .vite/
 coverage/
+.netlify/
 
 # Temporary files
 tmp/
